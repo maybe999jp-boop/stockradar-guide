@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockRadar — 動く解説版</title>
+<style>
+:root{
+  --sumi:#0E1420;      /* 背景: 引け後の端末 */
+  --washi:#F5F1E6;     /* 主文字(明) */
+  --shu:#E8594C;       /* 朱: 強調・勝ち(明) */
+  --wakatake:#5CC2AB;  /* 若竹: 守られた資金(明) */
+  --nibi:#AAB4C4;      /* 鈍色: 補足(明) */
+  --line:#33405C;
+  --card:#1A2438;
+  --serif:"Hiragino Mincho ProN","Yu Mincho","YuMincho",serif;
+  --sans:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--sumi);color:var(--washi);font-family:var(--sans);overflow:hidden}
+.stage{position:relative;height:100%;width:100%}
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;
+  padding:6vh 7vw 12vh;opacity:0;visibility:hidden;transition:opacity .6s ease}
+.scene.active{opacity:1;visibility:visible}
+.eyebrow{font-family:var(--mono);font-size:.88rem;letter-spacing:.32em;color:var(--nibi);text-transform:uppercase;margin-bottom:1.2rem}
+h1,h2{font-family:var(--serif);font-weight:600;letter-spacing:.04em;line-height:1.35}
+h1{font-size:clamp(2.2rem,5.6vw,4rem)}
+h2{font-size:clamp(1.7rem,3.8vw,2.6rem);margin-bottom:1.6rem;text-align:center}
+.lead{font-size:clamp(1.08rem,2vw,1.32rem);color:var(--nibi);line-height:2;max-width:38em;text-align:center}
+.lead strong{color:var(--washi);font-weight:600}
+.shu{color:var(--shu)}
+.take{color:var(--wakatake)}
+/* 段階的リアクション */
+.r{opacity:0;transform:translateY(14px)}
+.active .r{animation:rise .7s ease forwards}
+.active .r1{animation-delay:.15s}.active .r2{animation-delay:.55s}.active .r3{animation-delay:.95s}
+.active .r4{animation-delay:1.35s}.active .r5{animation-delay:1.75s}.active .r6{animation-delay:2.15s}
+@keyframes rise{to{opacity:1;transform:none}}
+/* 場面1 表紙 */
+#s1 .kanban{font-family:var(--mono);font-size:.95rem;color:var(--shu);letter-spacing:.5em;margin-bottom:2rem}
+#s1 .tenet{font-family:var(--serif);font-size:clamp(1.2rem,2.7vw,1.7rem);margin-top:2.4rem;letter-spacing:.12em}
+#s1 .tenet em{font-style:normal;border-bottom:1px solid var(--shu);padding-bottom:.25em}
+#s1 .disc{position:static;margin-top:3.2rem;font-size:.88rem;color:var(--nibi);text-align:center;line-height:1.9}
+/* 場面2 二つの損失 */
+.twoLoss{display:flex;gap:4vw;margin-top:1rem;flex-wrap:wrap;justify-content:center}
+.loss{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:2rem 2.2rem;width:min(340px,80vw)}
+.loss h3{font-family:var(--serif);font-size:1.35rem;margin-bottom:1rem;letter-spacing:.06em}
+.loss p{font-size:1.04rem;color:var(--nibi);line-height:1.95}
+.loss .verdict{display:inline-block;margin-top:1.2rem;font-family:var(--mono);font-size:.92rem;letter-spacing:.18em;padding:.4em 1em;border-radius:3px}
+.loss.ok .verdict{color:var(--wakatake);border:1px solid var(--wakatake)}
+.loss.ng{border-color:#5d2a26}
+.loss.ng .verdict{color:var(--shu);border:1px solid var(--shu)}
+/* 場面3 三層 */
+.tiers{display:flex;flex-direction:column;gap:.9rem;width:min(560px,86vw)}
+.tier{display:flex;align-items:center;gap:1.2rem;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1.1rem 1.4rem}
+.tier .who{font-family:var(--serif);font-size:1.22rem;min-width:9.5em;letter-spacing:.05em}
+.tier .does{font-size:1rem;color:var(--nibi);line-height:1.8}
+.tier.human{border-color:var(--shu)}
+.tier.human .who{color:var(--shu)}
+.tiernote{margin-top:1.4rem;font-size:1.08rem;text-align:center;color:var(--washi);line-height:2}
+.tiernote b{color:var(--shu);font-weight:600}
+/* 場面4 Gateファネル(シグネチャ) */
+#funnelWrap{position:relative;width:min(620px,90vw);height:min(44vh,340px);margin-top:.4rem}
+.gatebar{position:absolute;left:0;right:0;height:2px;background:var(--line)}
+.gatebar .lbl{position:absolute;right:0;top:-1.25em;font-family:var(--mono);font-size:.82rem;letter-spacing:.12em;color:var(--nibi)}
+.dot{position:absolute;width:13px;height:13px;border-radius:50%;background:var(--washi);top:-18px;will-change:transform,opacity}
+.dot.reject{background:var(--nibi)}
+.dot.pass{background:var(--shu);box-shadow:0 0 14px rgba(232,89,76,.6)}
+#counterBox{display:flex;gap:3.2rem;margin-top:1.6rem;font-family:var(--mono)}
+#counterBox .c{text-align:center}
+#counterBox .num{font-size:2.4rem;letter-spacing:.05em}
+#counterBox .cap{font-size:.85rem;letter-spacing:.22em;color:var(--nibi);margin-top:.35rem}
+#cReject .num{color:var(--wakatake)}
+#cPass .num{color:var(--shu)}
+.funnelNote{margin-top:1.2rem;font-size:1.05rem;color:var(--nibi);text-align:center;line-height:2}
+.funnelNote b{color:var(--wakatake);font-weight:600}
+/* 場面5 加点→判定 */
+.chips{display:flex;flex-wrap:wrap;gap:.55rem;justify-content:center;max-width:620px}
+.chip{font-size:.92rem;font-family:var(--mono);letter-spacing:.06em;border:1px solid var(--line);color:var(--nibi);
+  padding:.5em 1em;border-radius:999px;opacity:0;transform:scale(.85)}
+.active .chip{animation:pop .45s ease forwards}
+@keyframes pop{to{opacity:1;transform:scale(1)}}
+.meterWrap{width:min(520px,86vw);margin-top:2rem}
+.meter{height:10px;background:var(--card);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.meter .fill{height:100%;width:0;background:linear-gradient(90deg,var(--wakatake),var(--shu));transition:width 1.6s cubic-bezier(.2,.7,.2,1)}
+.marks{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.85rem;color:var(--nibi);margin-top:.55rem;letter-spacing:.08em}
+.starline{margin-top:1.6rem;font-family:var(--serif);font-size:1.45rem;text-align:center;letter-spacing:.1em}
+.starline .star{color:var(--shu)}
+.twoAxis{margin-top:1.6rem;font-size:1.05rem;color:var(--nibi);text-align:center;line-height:2}
+.twoAxis b{color:var(--washi)}
+/* 場面6 規律装置 */
+.devices{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;width:min(720px,90vw)}
+.dev{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1.3rem 1.4rem}
+.dev h3{font-family:var(--serif);font-size:1.18rem;letter-spacing:.05em;margin-bottom:.7rem;color:var(--washi)}
+.dev p{font-size:.98rem;color:var(--nibi);line-height:1.95}
+.dev h3::before{content:"";display:inline-block;width:.55em;height:.55em;background:var(--shu);margin-right:.6em;transform:rotate(45deg)}
+/* 場面7 階段 */
+.stairs{display:flex;align-items:flex-end;gap:8px;height:min(30vh,230px);width:min(640px,90vw);margin-top:.6rem;margin-bottom:4rem}
+.step{flex:1;background:var(--card);border:1px solid var(--line);border-radius:5px 5px 0 0;position:relative}
+.step .sl{position:absolute;top:100%;margin-top:.8em;left:50%;transform:translateX(-50%);width:max-content;
+  text-align:center;font-family:var(--mono);font-size:.8rem;letter-spacing:.04em;color:var(--nibi);line-height:1.55}
+.step .sl b{display:block;font-weight:600;color:var(--washi);font-size:.95rem;letter-spacing:.1em}
+.step.l0{height:100%;border-color:var(--shu)}
+.step.l0 .sl,.step.l0 .sl b{color:var(--shu)}
+.step.l1{height:62%}.step.l2{height:48%}.step.l3{height:36%}.step.l4{height:24%}
+.step .pct{position:absolute;top:-1.7em;left:0;right:0;text-align:center;font-family:var(--mono);font-size:.88rem;color:var(--shu);letter-spacing:.12em}
+.stairNote{margin-top:1.4rem;font-size:1.05rem;color:var(--nibi);text-align:center;line-height:2.05}
+.stairNote b{color:var(--shu)}
+.finalDisc{margin-top:1.6rem;font-size:.86rem;color:var(--nibi);text-align:center;line-height:1.9;max-width:46em}
+/* ナビゲーション */
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:1.4rem;padding:1.1rem;
+  background:linear-gradient(transparent,rgba(14,20,32,.92) 40%)}
+nav button{background:none;border:1px solid var(--line);color:var(--washi);font-family:var(--sans);font-size:1rem;
+  padding:.6em 1.6em;border-radius:999px;cursor:pointer;transition:border-color .2s}
+nav button:hover,nav button:focus-visible{border-color:var(--shu);outline:none}
+nav button:disabled{opacity:.25;cursor:default;border-color:var(--line)}
+.dots{display:flex;gap:.55rem}
+.dots span{width:8px;height:8px;border-radius:50%;background:var(--line);transition:background .3s;cursor:pointer}
+.dots span.on{background:var(--shu)}
+.pgnum{font-family:var(--mono);font-size:.85rem;color:var(--nibi);letter-spacing:.15em;min-width:4em;text-align:center}
+@media (max-width:640px){
+  .scene{padding:4vh 6vw 14vh}
+  .tier{flex-direction:column;align-items:flex-start;gap:.4rem}
+  .tier .who{min-width:0}
+  nav{gap:.8rem}
+  .dots{display:none}
+  .step .sl{font-size:.62rem}
+  .step .sl b{font-size:.78rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .r,.chip{opacity:1!important;transform:none!important;animation:none!important}
+  .scene{transition:none}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+
+<!-- 1 表紙 -->
+<section class="scene active" id="s1">
+  <div class="kanban r r1">STOCKRADAR</div>
+  <h1 class="r r2">規律が先、分析は後。</h1>
+  <p class="tenet r r3">基本哲学 —「<em>機会損失は保険料</em>。攻めなくていい。」</p>
+  <p class="lead r r4" style="margin-top:2rem">AIを「参謀」に、判断は人間に、損切りは機械に。<br>個人投資家のための、退場しないことを最優先にした運用システム。</p>
+  <p class="disc r r5">本資料は作者個人の記録であり、投資助言ではありません。投資判断は自己責任で行ってください。</p>
+</section>
+
+<!-- 2 二つの損失 -->
+<section class="scene" id="s2">
+  <div class="eyebrow r r1">01 / 哲学</div>
+  <h2 class="r r1">損失には、二種類ある</h2>
+  <div class="twoLoss">
+    <div class="loss ok r r2">
+      <h3>取り逃した上昇</h3>
+      <p>買わなかった銘柄が上がった。悔しいが、口座のお金は1円も減っていない。これは損失ではなく、退場しないために払う<strong style="color:var(--washi)">保険料</strong>。</p>
+      <span class="verdict">受け入れる</span>
+    </div>
+    <div class="loss ng r r3">
+      <h3>退場につながる損失</h3>
+      <p>損切りできずに塩漬け、ナンピンで傷口拡大、調子に乗って枠超過——口座のお金が実際に消える損失。ここだけを<strong style="color:var(--washi)">構造的に</strong>防ぐ。</p>
+      <span class="verdict">仕組みで防ぐ</span>
+    </div>
+  </div>
+  <p class="lead r r4" style="margin-top:2.2rem">このシステムの全ての部品は、右側を防ぐためにある。</p>
+</section>
+
+<!-- 3 三層 -->
+<section class="scene" id="s3">
+  <div class="eyebrow r r1">02 / 役割分担</div>
+  <h2 class="r r1">AIに任せること、任せないこと</h2>
+  <div class="tiers">
+    <div class="tier human r r2"><span class="who">人間(あなた)</span><span class="does">最終判断・発注・ルールの承認。ここは誰にも譲らない</span></div>
+    <div class="tier r r3"><span class="who">AI — 参謀</span><span class="does">銘柄分析・数値計算・そして「ルール違反の指摘」。イエスマン禁止</span></div>
+    <div class="tier r r4"><span class="who">AI — 実行係</span><span class="does">スクリプト・記録の維持・データ取得。仕様は人間が決め、実装だけさせる</span></div>
+  </div>
+  <p class="tiernote r r5">そして損切りだけは、人間にもAIにも裁量を与えない。<br><b>エントリーと同時にセットする逆指値(▲8%)</b>が機械的に執行する。</p>
+</section>
+
+<!-- 4 Gateファネル -->
+<section class="scene" id="s4">
+  <div class="eyebrow r r1">03 / 第一の関門</div>
+  <h2 class="r r1">7つのGate — 1つでも未達なら、即・失格</h2>
+  <div id="funnelWrap" class="r r2"></div>
+  <div id="counterBox" class="r r2">
+    <div class="c" id="cReject"><div class="num">0</div><div class="cap">見送り = 規律的勝利</div></div>
+    <div class="c" id="cPass"><div class="num">0</div><div class="cap">通過 = 採点へ</div></div>
+  </div>
+  <p class="funnelNote r r3">流動性・成長率・需給・決算日・投資枠・ガバナンス・サプライズ。<br>総合点がどれだけ高くても、致命的な欠陥1つで候補から外す。<b>はじかれた数だけ、資金は守られている。</b></p>
+</section>
+
+<!-- 5 採点と判定 -->
+<section class="scene" id="s5">
+  <div class="eyebrow r r1">04 / 採点と執行</div>
+  <h2 class="r r1">Gateを抜けた銘柄だけ、採点する</h2>
+  <div class="chips r r2">
+    <span class="chip">保守的決算</span><span class="chip">セグメント</span><span class="chip">ROIC品質</span>
+    <span class="chip">ROIC/PBR</span><span class="chip">利益率の方向</span><span class="chip">モート</span>
+    <span class="chip">中計進捗</span><span class="chip">財務5点</span><span class="chip">大量保有</span><span class="chip">自社株買い</span>
+  </div>
+  <div class="meterWrap r r3">
+    <div class="meter"><div class="fill" id="scoreFill"></div></div>
+    <div class="marks"><span>0 見送り</span><span>+1 監視</span><span>+3 候補</span><span>+5 集中可</span></div>
+  </div>
+  <p class="starline r r4">合計点が、感覚ではなく<span class="star">★</span>を決める</p>
+  <p class="twoAxis r r5">ただし買えるのは <b>ファンダ★★以上 × チャートの型が成立</b> の両方が揃った時だけ。<br>片方だけ優秀な銘柄は、買わない。</p>
+</section>
+
+<!-- 6 規律装置 -->
+<section class="scene" id="s6">
+  <div class="eyebrow r r1">05 / 規律装置</div>
+  <h2 class="r r1">感情が壊す場所に、あらかじめ柵を立てる</h2>
+  <div class="devices">
+    <div class="dev r r2"><h3>逆指値の同時セット</h3><p>「もう少し待てば戻る」を物理的に不可能にする。発注とセットで1つの行為。</p></div>
+    <div class="dev r r3"><h3>仮説崩壊条件の事前定義</h3><p>買う前に「この前提が崩れたら売る」を観察可能な条件で書く。後付けの理屈で延命しない。</p></div>
+    <div class="dev r r4"><h3>ナンピン禁止</h3><p>含み損への買い増しは原則禁止。買い増したければ一度全部売って、新規としてゼロから再評価。</p></div>
+    <div class="dev r r5"><h3>ユーフォリア警戒</h3><p>連勝の直後こそサイズ半分・新アイデアは3日寝かせる。調子が良い時が一番危ない。</p></div>
+  </div>
+</section>
+
+<!-- 7 ロードマップ -->
+<section class="scene" id="s7">
+  <div class="eyebrow r r1">06 / 始め方</div>
+  <h2 class="r r1">レベル0から。飛ばさずに。</h2>
+  <div class="stairs">
+    <div class="step l0 r r2"><span class="pct">効果の8割</span><span class="sl"><b>L0</b>規律の土台</span></div>
+    <div class="step l1 r r3"><span class="sl"><b>L1</b>AIを参謀に</span></div>
+    <div class="step l2 r r4"><span class="sl"><b>L2</b>データ接続</span></div>
+    <div class="step l3 r r5"><span class="sl"><b>L3</b>記録の資産化</span></div>
+    <div class="step l4 r r6"><span class="sl"><b>L4</b>自動化(趣味)</span></div>
+  </div>
+  <p class="stairNote r r6">自動化から作りたくなる気持ちは分かる。でも実際に損失を防ぐのは<b>L0の逆指値と「見送り=勝ち」の記録</b>。<br>L0は道具なし・半日で作れる。詳細は配布済みの2つのマニュアルへ。質問はSlackスレッドで。</p>
+  <p class="finalDisc r r6">免責: 本資料は作者個人の投資システムの記録であり、投資助言ではありません。手法・数値は作者の資金量とリスク許容度に合わせたものです。投資判断はご自身の責任で行ってください。</p>
+</section>
+
+</div>
+
+<nav>
+  <button id="prev" aria-label="前へ">← 前へ</button>
+  <div class="dots" id="dots"></div>
+  <span class="pgnum" id="pgnum">1 / 7</span>
+  <button id="next" aria-label="次へ">次へ →</button>
+</nav>
+
+<script>
+(function(){
+  var scenes=[].slice.call(document.querySelectorAll('.scene'));
+  var cur=0, dotsBox=document.getElementById('dots');
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  scenes.forEach(function(_,i){
+    var d=document.createElement('span');
+    d.addEventListener('click',function(){go(i);});
+    dotsBox.appendChild(d);
+  });
+  function go(i){
+    if(i<0||i>=scenes.length)return;
+    scenes[cur].classList.remove('active');
+    cur=i;
+    scenes[cur].classList.add('active');
+    document.getElementById('pgnum').textContent=(cur+1)+' / '+scenes.length;
+    document.getElementById('prev').disabled=(cur===0);
+    document.getElementById('next').disabled=(cur===scenes.length-1);
+    [].slice.call(dotsBox.children).forEach(function(d,k){d.classList.toggle('on',k===cur);});
+    if(scenes[cur].id==='s4')startFunnel();
+    if(scenes[cur].id==='s5')startMeter();
+  }
+  document.getElementById('prev').addEventListener('click',function(){go(cur-1);});
+  document.getElementById('next').addEventListener('click',function(){go(cur+1);});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowRight'||e.key===' ')go(cur+1);
+    if(e.key==='ArrowLeft')go(cur-1);
+  });
+  var tx=null;
+  document.addEventListener('touchstart',function(e){tx=e.changedTouches[0].clientX;},{passive:true});
+  document.addEventListener('touchend',function(e){
+    if(tx===null)return;
+    var dx=e.changedTouches[0].clientX-tx;
+    if(Math.abs(dx)>50)go(cur+(dx<0?1:-1));
+    tx=null;
+  },{passive:true});
+
+  /* --- Gateファネル --- */
+  var gates=['G1 流動性','G2 成長','G3 需給','G4 決算日','G5 投資枠','G6 ガバナンス','G7 サプライズ'];
+  var wrap=document.getElementById('funnelWrap');
+  var built=false, running=false;
+  function buildFunnel(){
+    if(built)return; built=true;
+    var H=wrap.clientHeight;
+    gates.forEach(function(g,i){
+      var bar=document.createElement('div');
+      bar.className='gatebar';
+      bar.style.top=((i+1)/(gates.length+1)*H)+'px';
+      var l=document.createElement('span');l.className='lbl';l.textContent=g;
+      bar.appendChild(l);wrap.appendChild(bar);
+    });
+  }
+  var nR=0,nP=0;
+  function setCount(){
+    document.querySelector('#cReject .num').textContent=nR;
+    document.querySelector('#cPass .num').textContent=nP;
+  }
+  function dropDot(){
+    var H=wrap.clientHeight,W=wrap.clientWidth;
+    var d=document.createElement('div');d.className='dot';
+    var x=W*0.2+Math.random()*W*0.45;
+    d.style.left=x+'px';wrap.appendChild(d);
+    var failAt=Math.random()<0.78?(1+Math.floor(Math.random()*gates.length)):null; // 約78%が途中失格
+    var endLevel=failAt?failAt:gates.length+0.7;
+    var endY=endLevel/(gates.length+1)*H+14;
+    var dur=600+endLevel*220;
+    d.animate([{transform:'translateY(0)'},{transform:'translateY('+endY+'px)'}],
+      {duration:dur,easing:'cubic-bezier(.4,0,.8,1)',fill:'forwards'});
+    setTimeout(function(){
+      if(failAt){
+        d.classList.add('reject');nR++;setCount();
+        var side=(Math.random()<0.5?-1:1)*(60+Math.random()*60);
+        d.animate([{transform:'translateY('+endY+'px)',opacity:1},
+                   {transform:'translateY('+(endY-8)+'px) translateX('+side+'px)',opacity:0}],
+          {duration:650,easing:'ease-out',fill:'forwards'});
+        setTimeout(function(){d.remove();},700);
+      }else{
+        d.classList.add('pass');nP++;setCount();
+        d.animate([{opacity:1},{opacity:0}],{duration:1400,fill:'forwards'});
+        setTimeout(function(){d.remove();},1500);
+      }
+    },dur);
+  }
+  var funnelTimer=null;
+  function startFunnel(){
+    buildFunnel();
+    if(reduced){nR=11;nP=3;setCount();return;}
+    if(running)return; running=true;
+    nR=0;nP=0;setCount();
+    var count=0;
+    funnelTimer=setInterval(function(){
+      dropDot();count++;
+      if(count>=22){clearInterval(funnelTimer);running=false;}
+    },520);
+  }
+
+  /* --- スコアメーター --- */
+  function startMeter(){
+    var f=document.getElementById('scoreFill');
+    f.style.width='0';
+    setTimeout(function(){f.style.width=reduced?'72%':'72%';},reduced?0:900);
+  }
+
+  go(0);
+})();
+</script>
+</body>
+</html>
